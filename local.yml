@@ -1,26 +1,53 @@
-- hosts: localhost
+---
+- name: Configure imprezorra as a Headless Print Server
+  hosts: localhost
   connection: local
-  become: true
-
   tasks:
-    - name: Install core packages
+    - name: Install CUPS, Avahi, and Brother drivers
       apt:
-        update_cache: true
-        state: present
         name:
           - cups
-          - avahi-daemon
+          - cups-client
           - printer-driver-brlaser
-          - tailscale
-          - network-manager
-          - unattended-upgrades
+          - avahi-daemon
+        state: present
+        update_cache: yes
 
-    - name: Enable services
-      systemd:
-        name: "{{ item }}"
-        enabled: true
+    - name: Ensure CUPS listens on all interfaces
+      lineinfile:
+        path: /etc/cups/cupsd.conf
+        regexp: '^Listen localhost:631'
+        line: 'Port 631'
+        state: present
+
+    - name: Allow remote access to CUPS
+      replace:
+        path: /etc/cups/cupsd.conf
+        regexp: '(?s)<Location />.*?</Location>'
+        replace: |
+          <Location />
+            Order allow,deny
+            Allow @LOCAL
+          </Location>
+
+    - name: Allow remote admin to CUPS
+      replace:
+        path: /etc/cups/cupsd.conf
+        regexp: '(?s)<Location /admin>.*?</Location>'
+        replace: |
+          <Location /admin>
+            Order allow,deny
+            Allow @LOCAL
+          </Location>
+
+    - name: Enable and restart CUPS service
+      service:
+        name: cups
+        state: restarted
+        enabled: yes
+
+    - name: Enable and start Avahi service (for Apple AirPrint)
+      service:
+        name: avahi-daemon
         state: started
-      loop:
-        - cups
-        - avahi-daemon
-        - NetworkManager
+        enabled: yes
