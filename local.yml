@@ -1,0 +1,26 @@
+- hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Install core packages
+      apt:
+        update_cache: true
+        state: present
+        name:
+          - cups
+          - avahi-daemon
+          - printer-driver-brlaser
+          - tailscale
+          - network-manager
+          - unattended-upgrades
+
+    - name: Enable services
+      systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - cups
+        - avahi-daemon
+        - NetworkManager
